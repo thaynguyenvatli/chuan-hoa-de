@@ -1,0 +1,22 @@
+CÀI ĐẶT (Windows 11, Word bản cài trên máy)
+1. Bấm chuột phải vào file zip > Extract All để giải nén.
+2. Đóng hết Word, bấm đúp "Cai dat.bat".
+   Nếu Windows hiện "Windows protected your PC": bấm More info > Run anyway.
+3. Mở Word, vào thẻ "Chuẩn hóa đề", bấm nút "Chuẩn hóa đề Trắc nghiệm".
+
+Cài bằng tay nếu file .bat bị chặn:
+- Chuột phải ChuanHoaDe.dotm > Properties > tích Unblock (nếu có) > OK.
+- Bấm Windows+R, dán %APPDATA%\Microsoft\Word\STARTUP rồi Enter. Nếu báo không có thư mục, hãy tạo thư mục STARTUP trong %APPDATA%\Microsoft\Word.
+- Chép ChuanHoaDe.dotm vào đó, đóng Word rồi mở lại.
+
+CẬP NHẬT
+- Bấm nút "Cập nhật" trong thẻ "Chuẩn hóa đề". Có bản mới thì đóng Word theo lời nhắc, rồi mở lại.
+- Hoặc mở menu Start, gõ "Cap nhat Chuan hoa de".
+- Cài bằng tay (chỉ chép ChuanHoaDe.dotm) thì nút Cập nhật không chạy; cần chạy "Cai dat.bat".
+
+CÁCH DÙNG
+- Mỗi câu bắt đầu bằng "Câu 1." hoặc "Câu 1:" ở đầu dòng; đáp án là A. B. C. D. (hoặc A) B) C) D)).
+- Mũi tên dưới nút có thêm kiểu đánh số lại từ 1 ở mỗi PHẦN.
+- Chữ A/B/C/D đang tô đỏ hoặc gạch chân riêng (đáp án đúng) được giữ nguyên dấu.
+- Không đụng tới nội dung trong bảng và phần sau dòng "HẾT".
+- Không ưng thì bấm Ctrl+Z.
