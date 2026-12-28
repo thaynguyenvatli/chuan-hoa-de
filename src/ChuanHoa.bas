@@ -410,14 +410,14 @@ Private Function ChuTruoc(ByVal pos As Long) As String
     If pos > 0 Then ChuTruoc = doc.Range(pos - 1, pos).Text
 End Function
 
-Private Function LaTrang(ByVal c As String) As Boolean
+Public Function LaTrang(ByVal c As String) As Boolean
     If Len(c) <> 1 Then Exit Function
     Select Case AscW(c)
         Case 9, 11, 32, 160, 8194, 8195, 8201: LaTrang = True
     End Select
 End Function
 
-Private Function Rong(ByVal t As String) As Boolean
+Public Function Rong(ByVal t As String) As Boolean
     Dim i As Long, c As String
     For i = 1 To Len(t)
         c = Mid(t, i, 1)
@@ -436,7 +436,7 @@ Private Function XoaDuoc(p As Object, ByVal t As String) As Boolean
 End Function
 
 ' So ky tu trang (hoac neo hinh) o dau doan
-Private Function DemDau(ByVal t As String) As Long
+Public Function DemDau(ByVal t As String) As Long
     Dim i As Long, c As String
     i = 1
     Do While i <= Len(t)
@@ -448,7 +448,7 @@ Private Function DemDau(ByVal t As String) As Long
 End Function
 
 ' "A." -> 1 ... "D." -> 4, khac -> 0
-Private Function SoDapAn(ByVal t As String) As Long
+Public Function SoDapAn(ByVal t As String) As Long
     Dim i As Long, k As Long
     i = DemDau(t) + 1
     If Len(t) < i + 1 Then Exit Function
@@ -472,7 +472,7 @@ Private Function LaCau(p As Object, ByVal t As String, ByRef a As Long, ByRef b 
 End Function
 
 ' Vi tri het nhan "Cau 12. " (ke ca dau cach phia sau); 0 neu khong phai
-Private Function NhanCau(ByVal t As String, ByVal i As Long) As Long
+Public Function NhanCau(ByVal t As String, ByVal i As Long) As Long
     Dim n As Long, c As String, cach As Boolean, dau As Boolean
     If LCase(Mid(t, i + 1, 3)) = "câu" Then
         i = i + 3
@@ -510,10 +510,21 @@ Private Function NhanCau(ByVal t As String, ByVal i As Long) As Long
     NhanCau = i
 End Function
 
-Private Function LaPhan(ByVal t As String) As Boolean
-    Dim c As String
+Public Function LaPhan(ByVal t As String) As Boolean
+    Dim c As String, i As Long
     t = Mid(t, DemDau(t) + 1)
-    If UCase(Left(t, 4)) <> "PHẦN" Then Exit Function
+    If UCase(Left(t, 4)) <> "PHẦN" Then       ' "II. TU LUAN", "B. PHAN TRAC NGHIEM"
+        i = 1
+        Do While i <= Len(t)
+            If InStr("IVXABCD", Mid(t, i, 1)) = 0 Then Exit Do
+            i = i + 1
+        Loop
+        If i = 1 Or i > 5 Or i >= Len(t) Then Exit Function
+        If InStr(".:)-", Mid(t, i, 1)) = 0 Then Exit Function
+        t = Trim(Mid(t, i + 1))
+        LaPhan = (Left(t, 4) = "PHẦN" Or Left(t, 11) = "TRẮC NGHIỆM" Or Left(t, 7) = "TỰ LUẬN" Or Left(t, 12) = "TRẢ LỜI NGẮN" Or Left(t, 7) = "CÂU HỎI")
+        Exit Function
+    End If
     If Not LaTrang(Mid(t, 5, 1)) Then Exit Function
     c = Mid(t, 6, 1)
     If c = "" Then Exit Function
@@ -521,7 +532,7 @@ Private Function LaPhan(ByVal t As String) As Boolean
 End Function
 
 ' Dong "---- HET ----": phan sau (dap an, loi giai) khong dung toi
-Private Function LaHet(ByVal t As String) As Boolean
+Public Function LaHet(ByVal t As String) As Boolean
     Dim i As Long, c As String, s As String
     If Len(t) > 120 Then Exit Function
     For i = 1 To Len(t)
@@ -813,15 +824,21 @@ Private Sub XepCot(ByVal g As Long, ByVal cot As Long)
 End Sub
 
 ' ---------- Tien ich ----------
-Private Sub Bao(ByVal s As String, ByVal kieu As Long)
+Public Sub Bao(ByVal s As String, ByVal kieu As Long)
     Dim t As String
     t = "Chuẩn hóa đề trắc nghiệm"
     s = Replace(s, vbCr, vbCrLf)
     MessageBoxW 0, StrPtr(s), StrPtr(t), kieu Or &H12000
 End Sub
 
+Public Function HoiCoKhong(ByVal s As String) As Boolean
+    Dim t As String
+    t = "Trộn đề"
+    HoiCoKhong = (MessageBoxW(0, StrPtr(s), StrPtr(t), &H12024) = 6)
+End Function
+
 ' "C\u00E2u" -> chu tieng Viet
-Private Function U(ByVal s As String) As String
+Public Function U(ByVal s As String) As String
     Dim i As Long
     i = InStr(s, "\u")
     Do While i > 0

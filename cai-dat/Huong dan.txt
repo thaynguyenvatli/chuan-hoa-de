@@ -20,3 +20,13 @@ CÁCH DÙNG
 - Chữ A/B/C/D đang tô đỏ hoặc gạch chân riêng (đáp án đúng) được giữ nguyên dấu.
 - Không đụng tới nội dung trong bảng và phần sau dòng "HẾT".
 - Không ưng thì bấm Ctrl+Z.
+
+KIỂM TRA ĐỀ
+- Báo câu thiếu đáp án, đáp án trống, đáp án trùng nhau, câu giống nhau, câu chưa đánh dấu đáp án đúng, số câu không liên tục. Không sửa gì trong đề.
+- Đáp án đúng được nhận qua gạch chân, tô nền, chữ đỏ, in đậm riêng, hoặc dòng "Đáp án: B" dưới câu.
+
+TRỘN ĐỀ
+- Gõ các mã vào ô "Mã đề", ví dụ 101, 102, 103, 104, bấm Enter rồi bấm "Trộn đề".
+- Mỗi mã là một file Word cùng thư mục với đề gốc, kèm file bảng đáp án. Đề gốc không bị sửa.
+- Câu được đảo trong từng PHẦN; nhóm câu dùng chung dữ kiện đi cùng nhau; câu có "Cả A và B" giữ nguyên thứ tự đáp án.
+- Dấu đáp án đúng và lời giải được bỏ khỏi các mã đề.

@@ -215,3 +215,70 @@ def _pp(k):
 P.LeftIndent=_pp('li');P.RightIndent=_pp('ri');P.FirstLineIndent=_pp('fi');P.Alignment=_pp('al')
 class _A: StatusBar=''
 Application=_A;ActiveWindow=type('W',(),{'View':type('V',(),{'Type':3})})
+
+# ---- cho TronDe.bas ----
+import random,copy
+from lxml import etree as ET
+Rnd=random.random;Int=int;
+class _L(list):
+    def __call__(s,i): return s[i]
+Split=lambda s,c:_L(s.split(c));Trim=lambda s:s.strip(' ')
+def Right(s,n): return s[-n:] if n else ''
+def InStrRev(s,t): return s.rfind(t)+1
+def CLng(x): return int(x[2:],16) if isinstance(x,str) and x[:2]=='&H' else int(x)
+def InStr(*a):
+    if len(a)==3: return a[1].find(a[2],a[0]-1)+1
+    return a[0].find(a[1])+1
+Array=lambda *a:list(a)
+class Collection:
+    def __init__(s): s.l=[]
+    def Add(s,x): s.l.append(x)
+    def Remove(s,i): del s.l[i-1]
+    Count=property(lambda s:len(s.l))
+    def __call__(s,i): assert i>=1;return s.l[i-1]
+    def __iter__(s): return iter(list(s.l))
+NSM={'w':'http://schemas.openxmlformats.org/wordprocessingml/2006/main','m':'http://schemas.openxmlformats.org/officeDocument/2006/math','pkg':'http://schemas.microsoft.com/office/2006/xmlPackage','xml':'http://www.w3.org/XML/1998/namespace'}
+def qn(t):
+    a,_,b=t.partition(':');return '{%s}%s'%(NSM[a],b) if b else a
+class NL(list):
+    length=property(lambda s:len(s))
+    def Item(s,i): return s[i]
+class N:
+    def __init__(s,e): s.e=e
+    @property
+    def nodeName(s):
+        if s.e.tag is ET.Comment: return '#comment'
+        q=ET.QName(s.e)
+        for p,u in NSM.items():
+            if u==q.namespace: return p+':'+q.localname
+        return (s.e.prefix or 'x')+':'+q.localname
+    nodeType=property(lambda s:8 if s.e.tag is ET.Comment else 1)
+    childNodes=property(lambda s:NL(N(c) for c in s.e))
+    firstChild=property(lambda s:N(s.e[0]) if len(s.e) else None)
+    def _w(e): return None if e is None else N(e)
+    nextSibling=property(lambda s:N._w(s.e.getnext()))
+    parentNode=property(lambda s:N._w(s.e.getparent()))
+    def _g(s): return ''.join(s.e.itertext())
+    def _s(s,v): s.e.text=v
+    Text=property(_g,_s)
+    def getAttribute(s,t): return s.e.get(qn(t)) or ''
+    def setAttribute(s,t,v): s.e.set(qn(t),v)
+    def insertBefore(s,n,m): assert m.e.getparent() is s.e;m.e.addprevious(n.e)
+    def appendChild(s,n): s.e.append(n.e);return n
+    def removeChild(s,n): assert n.e.getparent() is s.e;s.e.remove(n.e)
+    def replaceChild(s,n,o): assert o.e.getparent() is s.e;s.e.replace(o.e,n.e)
+    def cloneNode(s,deep):
+        if deep:return N(copy.deepcopy(s.e))
+        return N(ET.Element(s.e.tag,s.e.attrib,nsmap=s.e.nsmap))
+    def selectNodes(s,x): return NL(N(c) for c in s.e.xpath(x,namespaces={k:v for k,v in NSM.items() if k!='xml'}))
+    def selectSingleNode(s,x): r=s.selectNodes(x);return r[0] if r else None
+class Dom(N):
+    def __init__(s):pass
+    def setProperty(s,*a):pass
+    def loadXML(s,x): s.e=ET.fromstring(x.encode() if isinstance(x,str) else x);return True
+    def createNode(s,t,n,ns): return N(ET.Element(qn(n)))
+    def createComment(s,x): return N(ET.Comment(x))
+def CreateObject(x): return Dom()
+class Err:
+    def Raise(*a): raise Exception(a)
+def UBound(a): return 10**6
