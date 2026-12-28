@@ -9,6 +9,7 @@ Private Const DAU_DA As Long = &HE001&       ' danh dau tam: dap an dang danh so
 Private Const DAU_HET As Long = &HE003&
 
 Private goc As Object, dom As Object, body As Object
+Private xmlRieng As Boolean, dauXml As String      ' True: dung XmlNut thay MSXML (tren Mac)
 ' cau hoi
 Private cN As Long
 Private cKhoi() As Collection, cDan() As Collection, cGiai() As Collection
@@ -96,13 +97,14 @@ Private Sub Dep()
     On Error Resume Next
     Application.ScreenUpdating = True
     Application.StatusBar = ""
+    If xmlRieng And Not dom Is Nothing Then dom.Huy
     Set dom = Nothing
     Set body = Nothing
     Set goc = Nothing
 End Sub
 
 Public Sub TronDe_Bam(control As Object)
-    Dim ma() As String, nMa As Long, i As Long, x As String, tam As Object, fso As Object, f As String
+    Dim ma() As String, nMa As Long, i As Long, x As String, tam As Object, f As String
     Dim ten As String, bang() As String, kq As String, loi As String
     NapMacDinh
     If Not CoDe() Then Exit Sub
@@ -135,21 +137,26 @@ Public Sub TronDe_Bam(control As Object)
         Exit Sub
     End If
     TimLoi
-    Set fso = CreateObject("Scripting.FileSystemObject")
-    ten = TenKhongTrung(fso, ma, nMa)
-    f = fso.GetSpecialFolder(2).Path & "\ChuanHoaDe_" & fso.GetTempName() & ".xml"
+    ten = TenKhongTrung(ma, nMa)
+    #If Mac Then
+        ' xin quyen ghi vao thu muc cua de mot lan, thay vi Word hoi tung file
+        If LCase(Left(goc.Path, 4)) <> "http" Then
+            If Not GrantAccessToMultipleFiles(Array(goc.Path)) Then Err.Raise 1003, , "Word chưa được phép ghi vào thư mục chứa đề"
+        End If
+    #End If
+    f = TepTam()
     Randomize
     ReDim bang(1 To nMa)
     For i = 1 To nMa
         Application.StatusBar = "Đang tạo mã đề " & ma(i) & "..."
         If i > 1 Then DocXml x
         bang(i) = TronMotMa(ma(i))
-        dom.Save f
+        LuuXml f
         Set tam = Documents.Open(f, False, False, False, , , , , , , , False)
         tam.SaveAs2 ten & " - Mã " & ma(i) & ".docx", 16
         tam.Close False
         Set tam = Nothing
-        fso.DeleteFile f
+        XoaTep f
         DoEvents
     Next i
     Application.StatusBar = "Đang tạo bảng đáp án..."
@@ -165,7 +172,7 @@ Public Sub TronDe_Bam(control As Object)
 Don:
     On Error Resume Next
     If Not tam Is Nothing Then tam.Close False
-    If f <> "" Then fso.DeleteFile f
+    If f <> "" Then XoaTep f
     Dep
     Bao loi, 16
     Exit Sub
@@ -200,15 +207,20 @@ Private Function TachMa(ByVal s As String, ma() As String) As Long
     TachMa = n
 End Function
 
-Private Function TenKhongTrung(fso As Object, ma() As String, ByVal nMa As Long) As String
-    Dim g As String, t As String, i As Long, lan As Long, co As Boolean
+Private Function TenKhongTrung(ma() As String, ByVal nMa As Long) As String
+    Dim g As String, t As String, i As Long, lan As Long, co As Boolean, fso As Object
     g = goc.FullName
     i = InStrRev(g, ".")
     If i > Len(g) - 6 And i > 0 Then g = Left(g, i - 1)
-    If LCase(Left(g, 4)) = "http" Then       ' file tren OneDrive: khong hoi duoc file da co chua
+    co = (LCase(Left(g, 4)) = "http")       ' file tren OneDrive, may Mac: khong hoi duoc file da co chua
+    #If Mac Then
+        co = True
+    #End If
+    If co Then
         TenKhongTrung = g & " - " & Format(Now, "yyyymmdd-hhnnss")
         Exit Function
     End If
+    Set fso = CreateObject("Scripting.FileSystemObject")
     lan = 1
     Do
         t = g
@@ -262,7 +274,127 @@ Private Function LayXml(ByVal tam As Object) As String
             ChenDauDoan tam, r(i).Start, nh(i)
         Next i
     End If
-    LayXml = tam.WordOpenXML
+    #If Mac Then
+        On Error Resume Next
+        LayXml = tam.WordOpenXML
+        On Error GoTo 0
+        If InStr(LayXml, "<w:body") = 0 Then        ' Word cho Mac khong tra XML: luu ra file roi doc lai
+            s = TepTam()
+            tam.SaveAs2 s, 19
+            LayXml = DocTep(s)
+            XoaTep s
+        End If
+    #Else
+        LayXml = tam.WordOpenXML
+    #End If
+End Function
+
+' Kill cua Windows khong hieu duong dan co dau tieng Viet nen dung FileSystemObject
+Private Sub XoaTep(ByVal f As String)
+    #If Mac Then
+        Kill f
+    #Else
+        CreateObject("Scripting.FileSystemObject").DeleteFile f
+    #End If
+End Sub
+
+Private Function TepTam() As String
+    Dim d As String, i As Long
+    #If Mac Then
+        d = ThisDocument.FullName          ' vung chung cua Office, Word duoc ghi ma khong phai hoi
+        i = InStr(d, "UBF8T346G9.Office")
+        If i > 0 Then d = Left(d, i + 16) Else d = Environ("HOME")
+        d = d & "/"
+    #Else
+        d = CreateObject("Scripting.FileSystemObject").GetSpecialFolder(2).Path & "\"
+    #End If
+    Randomize
+    TepTam = d & "ChuanHoaDe_" & Format(Now, "hhnnss") & Int(Rnd() * 100000) & ".xml"
+End Function
+
+Private Sub LuuXml(ByVal f As String)
+    If xmlRieng Then
+        GhiTep f, dauXml & dom.Xuat()
+    Else
+        dom.Save f
+    End If
+End Sub
+
+' Ghi / doc file UTF-8
+Private Sub GhiTep(ByVal f As String, ByVal s As String)
+    Dim b() As Byte, i As Long, n As Long, c As Long, d As Long, so As Integer
+    ReDim b(0 To 3 * Len(s))
+    i = 1
+    Do While i <= Len(s)
+        c = AscW(Mid(s, i, 1))
+        If c < 0 Then c = c + 65536
+        If c >= 55296 And c < 56320 And i < Len(s) Then
+            d = AscW(Mid(s, i + 1, 1))
+            If d < 0 Then d = d + 65536
+            c = 65536 + (c - 55296) * 1024 + (d - 56320)
+            i = i + 1
+        End If
+        If c < 128 Then
+            b(n) = c
+            n = n + 1
+        ElseIf c < 2048 Then
+            b(n) = 192 + c \ 64
+            b(n + 1) = 128 + (c Mod 64)
+            n = n + 2
+        ElseIf c < 65536 Then
+            b(n) = 224 + c \ 4096
+            b(n + 1) = 128 + ((c \ 64) Mod 64)
+            b(n + 2) = 128 + (c Mod 64)
+            n = n + 3
+        Else
+            b(n) = 240 + c \ 262144
+            b(n + 1) = 128 + ((c \ 4096) Mod 64)
+            b(n + 2) = 128 + ((c \ 64) Mod 64)
+            b(n + 3) = 128 + (c Mod 64)
+            n = n + 4
+        End If
+        i = i + 1
+    Loop
+    ReDim Preserve b(0 To n - 1)
+    so = FreeFile
+    Open f For Binary Access Write As #so
+    Put #so, , b
+    Close #so
+End Sub
+
+Private Function DocTep(ByVal f As String) As String
+    Dim b() As Byte, s As String, i As Long, n As Long, k As Long, c As Long, so As Integer
+    so = FreeFile
+    Open f For Binary Access Read As #so
+    ReDim b(0 To LOF(so) - 1)
+    Get #so, , b
+    Close #so
+    n = UBound(b)
+    s = Space(n + 1)
+    If n > 2 Then
+        If b(0) = 239 And b(1) = 187 Then i = 3
+    End If
+    Do While i <= n
+        c = b(i)
+        If c < 128 Then
+            i = i + 1
+        ElseIf c < 224 Then
+            c = (c - 192) * 64 + (b(i + 1) - 128)
+            i = i + 2
+        ElseIf c < 240 Then
+            c = (c - 224) * 4096& + (b(i + 1) - 128) * 64& + (b(i + 2) - 128)
+            i = i + 3
+        Else
+            c = (c - 240) * 262144 + (b(i + 1) - 128) * 4096& + (b(i + 2) - 128) * 64& + (b(i + 3) - 128) - 65536
+            k = k + 1
+            Mid(s, k, 1) = ChrW(55296 + c \ 1024)
+            c = 56320 + (c Mod 1024)
+            i = i + 4
+        End If
+        k = k + 1
+        Mid(s, k, 1) = ChrW(c)
+    Loop
+    DocTep = Left(s, k)
 End Function
 
 Private Sub ChenDauDoan(d As Object, ByVal ps As Long, ByVal s As String)
@@ -289,6 +421,52 @@ Private Function SoTrong(ByVal s As String) As Long
 End Function
 
 ' ========== XML co ban ==========
+Private Sub TaiXml(ByVal x As String)
+    Dim i As Long
+    If xmlRieng Then
+        If Not dom Is Nothing Then dom.Huy
+        i = InStr(x, "<pkg:package")
+        If i = 0 Then Err.Raise 1001, , "Không đọc được nội dung đề."
+        dauXml = Left(x, i - 1)
+        Set dom = New XmlNut
+        dom.Nap "#document", "", Mid(x, i)
+    Else
+        Set dom = CreateObject("MSXML2.DOMDocument.6.0")
+        dom.async = False
+        dom.validateOnParse = False
+        dom.preserveWhiteSpace = True
+        dom.setProperty "SelectionNamespaces", "xmlns:w='" & NS_W & "'"
+        If Not dom.loadXML(x) Then Err.Raise 1001, , "Không đọc được nội dung đề: " & dom.parseError.reason
+    End If
+End Sub
+
+' Moi nut con chau co ten trong ds, vi du "w:p,w:br"
+Private Function TimNut(n As Object, ByVal ds As String) As Collection
+    Dim x As Object, kq As Collection
+    Set kq = New Collection
+    If xmlRieng Then
+        n.Tim ds, kq
+    Else
+        For Each x In n.selectNodes(".//" & Replace(ds, ",", " | .//"))
+            kq.Add x
+        Next x
+    End If
+    Set TimNut = kq
+End Function
+
+Private Function TaoNut(ByVal t As String) As Object
+    Dim n As XmlNut
+    If xmlRieng Then
+        Set n = New XmlNut
+        n.Nap t, "", ""
+        Set TaoNut = n
+    ElseIf t = "#comment" Then
+        Set TaoNut = dom.createComment("m")
+    Else
+        Set TaoNut = dom.createNode(1, t, NS_W)
+    End If
+End Function
+
 Private Function Con(n As Object, ByVal t As String) As Object
     Dim c As Object
     Set Con = Nothing
@@ -422,7 +600,7 @@ Private Sub ThayChu(p As Object, ByVal a As Long, ByVal b As Long, ByVal s As St
             If dau And s <> "" And n.nodeName = "w:r" Then
                 Set r = n.cloneNode(False)
                 If Not Con(n, "w:rPr") Is Nothing Then r.appendChild Con(n, "w:rPr").cloneNode(True)
-                Set t = dom.createNode(1, "w:t", NS_W)
+                Set t = TaoNut("w:t")
                 DatChu t, s
                 r.appendChild t
                 p.insertBefore r, n
@@ -437,35 +615,37 @@ End Sub
 
 ' Gom cac nut lien tiep tu n cho du dai ky tu
 Private Function Gom(n As Object, ByVal dai As Long) As Collection
-    Dim x As Object
-    Set Gom = New Collection
+    Dim x As Object, kq As Collection
+    Set kq = New Collection
     Set x = n
     Do While dai > 0
         If x Is Nothing Then Exit Do
-        Gom.Add x
+        kq.Add x
         dai = dai - Len(ChuNut(x))
         Set x = x.nextSibling
     Loop
+    Set Gom = kq
 End Function
 
 ' ========== Doc cau truc de ==========
 Private Sub DocXml(ByVal x As String)
-    Dim n As Object, ds As Object, i As Long, c As Object
-    Set dom = CreateObject("MSXML2.DOMDocument.6.0")
-    dom.async = False
-    dom.validateOnParse = False
-    dom.preserveWhiteSpace = True
-    dom.setProperty "SelectionNamespaces", "xmlns:w='" & NS_W & "' xmlns:pkg='http://schemas.microsoft.com/office/2006/xmlPackage'"
-    If Not dom.loadXML(x) Then Err.Raise 1001, , "Không đọc được nội dung đề: " & dom.parseError.reason
-    Set body = dom.selectSingleNode("//w:document/w:body")
+    Dim n As Object, ds As Collection, i As Long, c As Object
+    #If Mac Then
+        xmlRieng = True
+    #End If
+    TaiXml x
+    Set ds = TimNut(dom, "w:body")
+    Set body = ds(1)
     ' bo cac nut chi co ich khi soan thao, chung lam vo cac run
-    Set ds = body.selectNodes(".//w:proofErr | .//w:bookmarkStart | .//w:bookmarkEnd | .//w:lastRenderedPageBreak | .//w:commentRangeStart | .//w:commentRangeEnd | .//w:r[w:commentReference]")
-    For i = ds.length - 1 To 0 Step -1
-        Bo ds.Item(i)
-    Next i
-    Set ds = body.selectNodes(".//w:smartTag")
-    For i = ds.length - 1 To 0 Step -1
-        Set n = ds.Item(i)
+    For Each n In TimNut(body, "w:commentReference")
+        Bo n.parentNode
+    Next n
+    For Each n In TimNut(body, "w:proofErr,w:bookmarkStart,w:bookmarkEnd,w:lastRenderedPageBreak,w:commentRangeStart,w:commentRangeEnd")
+        Bo n
+    Next n
+    Set ds = TimNut(body, "w:smartTag")
+    For i = ds.Count To 1 Step -1
+        Set n = ds(i)
         Do While Not n.firstChild Is Nothing
             Set c = n.firstChild
             If c.nodeName = "w:smartTagPr" Then
@@ -501,11 +681,19 @@ Private Sub ThemCau()
     ReDim Preserve cSl(1 To cN)
     ReDim Preserve cDung(1 To cN)
     ReDim Preserve cGiu(1 To cN)
-    ReDim Preserve sP(1 To 4, 1 To cN)
-    ReDim Preserve sNhan(1 To 4, 1 To cN)
-    ReDim Preserve sND(1 To 4, 1 To cN)
-    ReDim Preserve sNoi(1 To 4, 1 To cN)
-    ReDim Preserve sSau(1 To 4, 1 To cN)
+    If cN = 1 Then
+        ReDim sP(1 To 4, 1 To cN)
+        ReDim sNhan(1 To 4, 1 To cN)
+        ReDim sND(1 To 4, 1 To cN)
+        ReDim sNoi(1 To 4, 1 To cN)
+        ReDim sSau(1 To 4, 1 To cN)
+    Else
+        ReDim Preserve sP(1 To 4, 1 To cN)
+        ReDim Preserve sNhan(1 To 4, 1 To cN)
+        ReDim Preserve sND(1 To 4, 1 To cN)
+        ReDim Preserve sNoi(1 To 4, 1 To cN)
+        ReDim Preserve sSau(1 To 4, 1 To cN)
+    End If
     Set cKhoi(cN) = New Collection
     Set cDan(cN) = New Collection
     Set cGiai(cN) = New Collection
@@ -543,7 +731,7 @@ Private Sub ChiaKhoi()
         If het Then
             If Not bo1 Then bo1 = LaDapAnCuoi(t) Or CauDau(t, k) > 0
             If bo1 Then
-                If b.selectNodes(".//w:sectPr").length = 0 Then Bo b     ' dap an, loi giai sau dong HET
+                If TimNut(b, "w:sectPr").Count = 0 Then Bo b     ' dap an, loi giai sau dong HET
             Else
                 sauHet.Add b
             End If
@@ -553,7 +741,7 @@ Private Sub ChiaKhoi()
         ElseIf cN > 0 And LaDapAnCuoi(t) And HetCau(ds, i) Then
             het = True
             bo1 = True
-            If b.selectNodes(".//w:sectPr").length = 0 Then Bo b
+            If TimNut(b, "w:sectPr").Count = 0 Then Bo b
         ElseIf LaPhan(t) Then
             ThemPhan t
             coCau = False
@@ -794,20 +982,30 @@ Private Function NhanDau(ByVal t As String, ByVal hoa As Boolean, ByRef dai As L
     End If
 End Function
 
+Private Function TrongHopChu(p As Object) As Boolean
+    Dim n As Object
+    Set n = p.parentNode
+    Do While Not n Is Nothing
+        If n.nodeName = "w:body" Then Exit Do
+        If n.nodeName = "w:txbxContent" Then TrongHopChu = True
+        Set n = n.parentNode
+    Loop
+End Function
+
 Private Sub TimDapAn(ByVal i As Long)
-    Dim ps As Collection, j As Long, p As Object, vK() As Long      ' vK: doan thu may trong cau -> khoi thu may
+    Dim ps As Collection, j As Long, p As Object, vK As Collection      ' vK: doan thu may trong cau -> khoi thu may
     Set ps = New Collection
-    ReDim vK(1 To cKhoi(i).Count)
+    Set vK = New Collection
     For j = 1 To cKhoi(i).Count
         If cKhoi(i)(j).nodeName = "w:p" Then
             ps.Add cKhoi(i)(j)
-            If ps.Count > UBound(vK) Then ReDim Preserve vK(1 To ps.Count + 20)
-            vK(ps.Count) = j
+            vK.Add j
         ElseIf cKhoi(i)(j).nodeName = "w:tbl" Then      ' dap an nam trong bang van dao duoc giua cac o
-            For Each p In cKhoi(i)(j).selectNodes(".//w:p[not(ancestor::w:txbxContent)]")
-                ps.Add p
-                If ps.Count > UBound(vK) Then ReDim Preserve vK(1 To ps.Count + 20)
-                vK(ps.Count) = j
+            For Each p In TimNut(cKhoi(i)(j), "w:p")
+                If Not TrongHopChu(p) Then
+                    ps.Add p
+                    vK.Add j
+                End If
             Next p
         End If
     Next j
@@ -816,7 +1014,7 @@ Private Sub TimDapAn(ByVal i As Long)
     End If
 End Sub
 
-Private Function QuetNhan(ByVal i As Long, ps As Collection, ByVal hoa As Boolean, vK() As Long) As Boolean
+Private Function QuetNhan(ByVal i As Long, ps As Collection, ByVal hoa As Boolean, vK As Collection) As Boolean
     Dim dP(1 To 4) As Long, dA(1 To 4) As Long, dL(1 To 4) As Long, n As Long, j As Long, k As Long, m As Long, dai As Long
     Dim t As String, x As Long, s As Long, y As Long, luu As Long, d As Long, p As Object, ketTiep As Long
     For j = 1 To ps.Count
@@ -935,8 +1133,8 @@ Private Function DamTai(p As Object, ByVal pos As Long) As Boolean
     Next c
 End Function
 
-Private Sub LapDapAn(ByVal i As Long, ps As Collection, dP() As Long, dA() As Long, dL() As Long, vK() As Long)
-    Dim k As Long, t As String, a As Long, b As Long, lim As Long, p As Object, sau As Object, dau As Object, j As Long, nL(1 To 4) As Long
+Private Sub LapDapAn(ByVal i As Long, ps As Collection, dP() As Long, dA() As Long, dL() As Long, vK As Collection)
+    Dim k As Long, t As String, a As Long, b As Long, lim As Long, p As Object, sau As Object, dau As Object, x As Object, j As Long, nL(1 To 4) As Long
     Dim nMin As Long, nMax As Long, c As Long, vt As Long, coND As Boolean
     For k = cSl(i) To 1 Step -1
         Set p = ps(dP(k))
@@ -971,7 +1169,8 @@ Private Sub LapDapAn(ByVal i As Long, ps As Collection, dP() As Long, dA() As Lo
         Set sNhan(k, i) = Gom(CatTai(sP(k, i), dA(k)), nL(k))
         If k < cSl(i) Then          ' doan noi tiep (hinh, dong thu hai cua dap an)
             For j = vK(dP(k)) + 1 To vK(dP(k + 1)) - 1
-                If CoNoiDung(cKhoi(i)(j)) Then sNoi(k, i).Add cKhoi(i)(j)
+                Set x = cKhoi(i)(j)
+                If CoNoiDung(x) Then sNoi(k, i).Add x
             Next j
             c = sNoi(k, i).Count
             If k = 1 Or c < nMin Then nMin = c
@@ -989,7 +1188,8 @@ Private Sub LapDapAn(ByVal i As Long, ps As Collection, dP() As Long, dA() As Lo
     k = cSl(i)
     If nMin > 0 Then                ' dap an cuoi chi nhan doan noi tiep khi cac dap an truoc deu co
         For j = vK(dP(k)) + 1 To cKhoi(i).Count
-            If sNoi(k, i).Count < nMax And CoNoiDung(cKhoi(i)(j)) Then sNoi(k, i).Add cKhoi(i)(j)
+            Set x = cKhoi(i)(j)
+            If sNoi(k, i).Count < nMax And CoNoiDung(x) Then sNoi(k, i).Add x
         Next j
     End If
     If cSl(i) < 4 Then cGiu(i) = True
@@ -1331,11 +1531,12 @@ End Function
 
 ' Doan loi giai mang ngat section: chuyen ngat section sang mot doan trong
 Private Sub GiuNgatPhan(b As Object)
-    Dim s As Object, p As Object, q As Object
-    Set s = b.selectSingleNode(".//w:sectPr")
-    If s Is Nothing Then Exit Sub
-    Set p = dom.createNode(1, "w:p", NS_W)
-    Set q = dom.createNode(1, "w:pPr", NS_W)
+    Dim s As Object, p As Object, q As Object, ds As Collection
+    Set ds = TimNut(b, "w:sectPr")
+    If ds.Count = 0 Then Exit Sub
+    Set s = ds(1)
+    Set p = TaoNut("w:p")
+    Set q = TaoNut("w:pPr")
     p.appendChild q
     q.appendChild s
     b.parentNode.insertBefore p, b
@@ -1374,7 +1575,7 @@ Private Function TronPhan(ByVal ph As Long) As String
         dv(i) = dv(j)
         dv(j) = t
     Next i
-    Set moc = dom.createComment("moc")
+    Set moc = TaoNut("#comment")
     body.insertBefore moc, dau
     ' ngat trang, ngat section khong di theo cau
     For i = 1 To cN
@@ -1417,8 +1618,8 @@ Private Function TronPhan(ByVal ph As Long) As String
         kq = kq & TenPhan(ph) & vbTab & so(m) & vbTab & DaoDapAn(q) & vbCr
     Next m
     If Not sect Is Nothing Then
-        Set b = dom.createNode(1, "w:p", NS_W)
-        Set x = dom.createNode(1, "w:pPr", NS_W)
+        Set b = TaoNut("w:p")
+        Set x = TaoNut("w:pPr")
         b.appendChild x
         x.appendChild sect
         body.insertBefore b, moc
@@ -1428,17 +1629,15 @@ Private Function TronPhan(ByVal ph As Long) As String
 End Function
 
 Private Function BoNgat(b As Object) As Object
-    Dim ds As Object, i As Long
+    Dim x As Object
     Set BoNgat = Nothing
-    Set ds = b.selectNodes(".//w:sectPr")
-    For i = ds.length - 1 To 0 Step -1
-        If BoNgat Is Nothing Then Set BoNgat = ds.Item(i)
-        Bo ds.Item(i)
-    Next i
-    Set ds = b.selectNodes(".//w:br[@w:type='page'] | .//w:pageBreakBefore")
-    For i = ds.length - 1 To 0 Step -1
-        Bo ds.Item(i)
-    Next i
+    For Each x In TimNut(b, "w:sectPr")
+        Set BoNgat = x
+        Bo x
+    Next x
+    For Each x In TimNut(b, "w:br,w:pageBreakBefore")
+        If x.nodeName <> "w:br" Or ThuocTinh(x, "w:type") = "page" Then Bo x
+    Next x
 End Function
 
 ' So tu dong: so thu tu cua danh sach o lai vi tri cu (de cau dau phan van la cau bat dau lai tu 1)
@@ -1491,13 +1690,13 @@ Private Function DaoDapAn(ByVal i As Long) As String
             o(j) = t
         Next k
         For k = 1 To n
-            Set a(k) = dom.createComment("a")
+            Set a(k) = TaoNut("#comment")
             If sND(k, i).Count > 0 Then
                 sP(k, i).insertBefore a(k), sND(k, i)(1)
             Else
                 ChenTruoc sP(k, i), a(k), sSau(k, i)
             End If
-            Set e(k) = dom.createComment("e")
+            Set e(k) = TaoNut("#comment")
             ChenTruoc sP(k, i).parentNode, e(k), sP(k, i).nextSibling
         Next k
         For k = 1 To n
@@ -1549,7 +1748,7 @@ Private Sub XoaDau(ByVal i As Long)
                         BoDau r, g, Nothing
                     Next r
                     For Each x In sNoi(k, i)
-                        For Each r In x.selectNodes(".//w:r")
+                        For Each r In TimNut(x, "w:r")
                             BoDau r, g, Nothing
                         Next r
                     Next x
@@ -1597,7 +1796,7 @@ Private Sub GhiMa(ByVal ma As String)
     For Each b In truoc
         n = n + GhiMaTrong(b, ma)
     Next b
-    For Each b In dom.selectNodes("//w:hdr | //w:ftr")
+    For Each b In TimNut(dom, "w:hdr,w:ftr")
         n = n + GhiMaTrong(b, ma)
     Next b
     For Each b In sauHet
@@ -1605,22 +1804,23 @@ Private Sub GhiMa(ByVal ma As String)
     Next b
     If n > 0 Then Exit Sub
     ' de chua co cho ghi ma: them mot dong o dau
-    Set p = dom.createNode(1, "w:p", NS_W)
-    Set q = dom.createNode(1, "w:pPr", NS_W)
-    Set x = dom.createNode(1, "w:jc", NS_W)
+    Set p = TaoNut("w:p")
+    Set q = TaoNut("w:pPr")
+    Set x = TaoNut("w:jc")
     x.setAttribute "w:val", "right"
     q.appendChild x
     p.appendChild q
-    Set r = dom.createNode(1, "w:r", NS_W)
-    Set q = dom.createNode(1, "w:rPr", NS_W)
-    q.appendChild dom.createNode(1, "w:b", NS_W)
+    Set r = TaoNut("w:r")
+    Set q = TaoNut("w:rPr")
+    q.appendChild TaoNut("w:b")
     r.appendChild q
-    Set t = dom.createNode(1, "w:t", NS_W)
+    Set t = TaoNut("w:t")
     DatChu t, "Mã đề: " & ma
     r.appendChild t
     p.appendChild r
     If truoc.Count > 0 Then
-        ChenTruoc body, p, truoc(truoc.Count).nextSibling
+        Set b = truoc.Item(truoc.Count)
+        ChenTruoc body, p, b.nextSibling
     Else
         ChenTruoc body, p, body.firstChild
     End If
@@ -1629,7 +1829,7 @@ End Sub
 Private Function GhiMaTrong(b As Object, ByVal ma As String) As Long
     Dim p As Object
     If b.nodeName = "w:p" Then GhiMaTrong = GhiMaDoan(b, ma)
-    For Each p In b.selectNodes(".//w:p")
+    For Each p In TimNut(b, "w:p")
         GhiMaTrong = GhiMaTrong + GhiMaDoan(p, ma)
     Next p
 End Function
@@ -1671,7 +1871,7 @@ Private Sub ThemCuoi(p As Object, ByVal s As String)
     If r Is Nothing Then Exit Sub
     Set c = r.cloneNode(False)
     If Not Con(r, "w:rPr") Is Nothing Then c.appendChild Con(r, "w:rPr").cloneNode(True)
-    Set t = dom.createNode(1, "w:t", NS_W)
+    Set t = TaoNut("w:t")
     DatChu t, s
     c.appendChild t
     p.appendChild c

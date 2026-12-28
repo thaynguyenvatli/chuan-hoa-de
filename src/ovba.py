@@ -35,7 +35,7 @@ def enc(pid,data):
     for b in struct.pack('<I',len(data))+data: put(b)
     return ''.join('%02X'%x for x in e)
 def build(mods,name='ChuanHoaDe'):
-    "mods: list (ten, ma nguon, la_document)"
+    "mods: list (ten, ma nguon, loai): loai True = document, 'class' = class module, False = module"
     A=lambda s:s.encode('cp1252'); W=lambda s:s.encode('utf-16le')
     d=rec(1,struct.pack('<I',1))+rec(2,struct.pack('<I',0x409))+rec(0x14,struct.pack('<I',0x409))+rec(3,struct.pack('<H',1252))
     d+=rec(4,A(name))+rec(5,b'')+rec(0x40,b'')+rec(6,b'')+rec(0x3D,b'')+rec(7,bytes(4))+rec(8,bytes(4))
@@ -51,7 +51,7 @@ def build(mods,name='ChuanHoaDe'):
     d+=rec(0x10,b'')
     files['VBA/dir']=compress(d); files['VBA/_VBA_PROJECT']=bytes.fromhex('CC61FFFF000000')
     pid='{6F0B8C52-3D1E-4A77-9C41-2B7E5A90D318}'
-    p='ID="%s"\r\n'%pid+''.join(('Document=%s/&H00000000\r\n' if x else 'Module=%s\r\n')%n for n,_,x in mods)
+    p='ID="%s"\r\n'%pid+''.join(('Class=%s\r\n' if x=='class' else 'Document=%s/&H00000000\r\n' if x else 'Module=%s\r\n')%n for n,_,x in mods)
     p+='Name="%s"\r\nHelpContextID="0"\r\nVersionCompatible32="393222000"\r\nCMG="%s"\r\nDPB="%s"\r\nGC="%s"\r\n'%(name,enc(pid,bytes(4)),enc(pid,b'\0'),enc(pid,b'\xff'))
     p+='\r\n[Host Extender Info]\r\n&H00000001={3832D640-CF90-11CF-8E43-00A0C911005A};VBE;&H00000000\r\n\r\n[Workspace]\r\n'+''.join(n+'=0, 0, 0, 0, C\r\n' for n,_,_ in mods)
     files['PROJECT']=A(p); files['PROJECTwm']=b''.join(A(n)+b'\0'+W(n)+b'\0\0' for n,_,_ in mods)+b'\0\0'

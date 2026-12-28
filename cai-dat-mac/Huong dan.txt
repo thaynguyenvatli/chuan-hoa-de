@@ -1,0 +1,39 @@
+CÀI ĐẶT (máy Mac, Word 2016 trở lên hoặc Microsoft 365)
+Đây là file mẫu của Word, không phải ứng dụng: không có gì để chạy, không cần tắt bảo mật của máy.
+1. Bấm đúp file zip để giải nén.
+2. Thoát hẳn Word (Cmd+Q).
+3. Mở Finder, bấm Shift+Cmd+G, dán dòng dưới rồi bấm Enter:
+   ~/Library/Group Containers/UBF8T346G9.Office/User Content.localized/Startup.localized/Word
+4. Kéo ChuanHoaDe.dotm vào thư mục vừa mở.
+5. Mở Word, vào thẻ "Chuẩn hóa đề".
+
+Nếu bước 3 báo không có thư mục: trong Word mở Settings (Preferences) > File Locations > Startup, chọn một thư mục riêng cho add-in, rồi kéo file vào đó.
+
+CÁC BẢNG HỎI CÓ THỂ GẶP
+- Word hỏi về macro: chọn Enable Macros. Không thấy hỏi mà nút không chạy: Word > Settings > Security, chọn "Disable all macros with notification", mở lại Word.
+- "Grant File Access" khi trộn đề: chọn thư mục chứa đề rồi bấm Grant Access, để Word ghi các mã đề vào đó.
+- Finder có thể hỏi mật khẩu hoặc xin quyền khi chép vào thư mục của Word: bấm cho phép.
+
+CẬP NHẬT
+- Bấm nút "Cập nhật": trình duyệt tải bản mới về. Thoát Word, kéo file mới vào thư mục ở bước 3, chọn Replace.
+
+GỠ
+- Thoát Word, xóa ChuanHoaDe.dotm khỏi thư mục ở bước 3.
+
+CÁCH DÙNG
+- Mỗi câu bắt đầu bằng "Câu 1." hoặc "Câu 1:" ở đầu dòng; đáp án là A. B. C. D. (hoặc A) B) C) D)).
+- Mũi tên dưới nút có thêm kiểu đánh số lại từ 1 ở mỗi PHẦN.
+- Chữ A/B/C/D đang tô đỏ hoặc gạch chân riêng (đáp án đúng) được giữ nguyên dấu.
+- Không đụng tới nội dung trong bảng và phần sau dòng "HẾT".
+- Không ưng thì bấm Cmd+Z.
+
+KIỂM TRA ĐỀ
+- Báo câu thiếu đáp án, đáp án trống, đáp án trùng nhau, câu giống nhau, câu chưa đánh dấu đáp án đúng, số câu không liên tục. Không sửa gì trong đề.
+- Đáp án đúng được nhận qua gạch chân, tô nền, chữ đỏ, in đậm riêng, hoặc dòng "Đáp án: B" dưới câu.
+
+TRỘN ĐỀ
+- Gõ các mã vào ô "Mã đề", ví dụ 101, 102, 103, 104, bấm Enter rồi bấm "Trộn đề".
+- Hãy lưu đề thành file trên máy trước khi trộn.
+- Mỗi mã là một file Word cùng thư mục với đề gốc, kèm file bảng đáp án. Đề gốc không bị sửa.
+- Câu được đảo trong từng PHẦN; nhóm câu dùng chung dữ kiện đi cùng nhau; câu có "Cả A và B" giữ nguyên thứ tự đáp án.
+- Dấu đáp án đúng và lời giải được bỏ khỏi các mã đề.

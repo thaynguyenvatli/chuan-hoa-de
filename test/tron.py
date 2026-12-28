@@ -5,8 +5,9 @@ import vb2py, run
 from mock import *
 src=open(H+'/../src/TronDe.bas',encoding='utf8').read().replace('Err.Raise 1001, , "Không đọc được nội dung đề: " & dom.parseError.reason','Exit Sub')
 SHARED=['Rong','LaTrang','DemDau','SoDapAn','NhanCau','LaPhan','LaHet']
-src=src.replace('    dom.async = False\n','')
-code,und=vb2py.translate(src,skip=('NapMacDinh','Ma_Lay','Ma_Doi','DaoY_Lay','DaoY_Doi','KiemTra_Bam','CoDe','Dep','TronDe_Bam','TenKhongTrung','LayXml','ChenDauDoan','LuuBangDapAn'),ngoai=SHARED+['Bao','HoiCoKhong'],old=())
+src=re.sub(r'Err\.Raise (\d+), , ',r'Err.Raise \1, 0, ',src)
+src=src.replace('        dom.async = False\n','')
+code,und=vb2py.translate(src,skip=('NapMacDinh','Ma_Lay','Ma_Doi','DaoY_Lay','DaoY_Doi','KiemTra_Bam','CoDe','Dep','TronDe_Bam','TenKhongTrung','LayXml','XoaTep','ChenDauDoan','LuuBangDapAn','TepTam','LuuXml','GhiTep','DocTep'),ngoai=SHARED+['Bao','HoiCoKhong'],old=())
 open(H+'/gen2.py','w',encoding='utf8').write(code)
 for u in und: print('CHUA KHAI BAO',u)
 import gen2 as T, gen
@@ -22,7 +23,7 @@ def flat(path):
         ab={a.get(W+'abstractNumId'):a for a in x.iter(W+'abstractNum')}
         for n in x.iter(W+'num'): num[n.get(W+'numId')]=n.find(W+'abstractNumId').get(W+'val')
     for n in z.namelist():
-        if not n.endswith('.xml') or not n.startswith('word/'): continue
+        if not re.match(r'word/(document|header\d*|footer\d*)\.xml$',n): continue
         p=ET.SubElement(root,'{%s}part'%NSM['pkg'],{'{%s}name'%NSM['pkg']:'/'+n}); d=ET.SubElement(p,'{%s}xmlData'%NSM['pkg']); r=ET.fromstring(z.read(n)); d.append(r)
         if n=='word/document.xml':
             c={}

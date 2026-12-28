@@ -1,9 +1,10 @@
 Option Explicit
 
-' CHUAN HOA DE TRAC NGHIEM - add-in cho Word (Windows)
+' CHUAN HOA DE TRAC NGHIEM - add-in cho Word (Windows, Mac)
 ' Chuoi tieng Viet viet truc tiep trong file nay; build.py doi sang U("\uXXXX") vi VBA khong luu duoc Unicode.
 
-#If VBA7 Then
+#If Mac Then
+#ElseIf VBA7 Then
 Private Declare PtrSafe Function MessageBoxW Lib "user32" (ByVal hWnd As LongPtr, ByVal lpText As LongPtr, ByVal lpCaption As LongPtr, ByVal uType As Long) As Long
 #Else
 Private Declare Function MessageBoxW Lib "user32" (ByVal hWnd As Long, ByVal lpText As Long, ByVal lpCaption As Long, ByVal uType As Long) As Long
@@ -35,11 +36,24 @@ End Sub
 ' Mo trinh cap nhat nam ngoai Word (phai dong Word thi moi thay duoc file add-in)
 Public Sub CapNhat_AddIn(control As Object)
     On Error GoTo Hong
+    #If Mac Then
+        If Documents.Count = 0 Then
+            Bao "Hãy mở một file Word bất kỳ rồi bấm lại.", 48
+        Else
+            ActiveDocument.FollowHyperlink "https://github.com/thaynguyenvatli/chuan-hoa-de/raw/main/ban/mac/ChuanHoaDe.dotm"
+        End If
+        Exit Sub
+    #Else
     ' de cmd tu doc %LOCALAPPDATA% vi lenh Shell cua VBA khong nhan duong dan co dau tieng Viet
     Shell "cmd /c ""%LOCALAPPDATA%\ChuanHoaDe\CapNhat.bat""", 1
+    #End If
     Exit Sub
 Hong:
-    Bao "Không mở được trình cập nhật. Hãy mở menu Start, gõ ""Cap nhat Chuan hoa de"" rồi bấm Enter.", 48
+    #If Mac Then
+        Bao "Không mở được trang tải bản mới. Hãy kiểm tra mạng rồi bấm lại.", 48
+    #Else
+        Bao "Không mở được trình cập nhật. Hãy mở menu Start, gõ ""Cap nhat Chuan hoa de"" rồi bấm Enter.", 48
+    #End If
 End Sub
 
 Private Sub Chay(ByVal theoPhan As Boolean)
@@ -256,7 +270,11 @@ End Function
 
 Private Sub NhomMoi()
     gN = gN + 1
-    ReDim Preserve gLab(1 To 4, 1 To gN)
+    If gN = 1 Then
+        ReDim gLab(1 To 4, 1 To 1)
+    Else
+        ReDim Preserve gLab(1 To 4, 1 To gN)
+    End If
     ReDim Preserve gCnt(1 To gN)
     ReDim Preserve gSplit(1 To gN)
     ReDim Preserve gQ(1 To gN)
@@ -827,14 +845,34 @@ End Sub
 Public Sub Bao(ByVal s As String, ByVal kieu As Long)
     Dim t As String
     t = "Chuẩn hóa đề trắc nghiệm"
-    s = Replace(s, vbCr, vbCrLf)
-    MessageBoxW 0, StrPtr(s), StrPtr(t), kieu Or &H12000
+    #If Mac Then
+        MsgBox KhongDau(s), kieu, KhongDau(t)
+    #Else
+        s = Replace(s, vbCr, vbCrLf)
+        MessageBoxW 0, StrPtr(s), StrPtr(t), kieu Or &H12000
+    #End If
 End Sub
 
 Public Function HoiCoKhong(ByVal s As String) As Boolean
     Dim t As String
     t = "Trộn đề"
-    HoiCoKhong = (MessageBoxW(0, StrPtr(s), StrPtr(t), &H12024) = 6)
+    #If Mac Then
+        HoiCoKhong = (MsgBox(KhongDau(s), 36, KhongDau(t)) = 6)
+    #Else
+        HoiCoKhong = (MessageBoxW(0, StrPtr(s), StrPtr(t), &H12024) = 6)
+    #End If
+End Function
+
+' Hop thoai cua VBA tren Mac khong chac hien duoc chu tieng Viet, nen bo dau
+Public Function KhongDau(ByVal s As String) As String
+    Dim v As Variant, i As Long
+    For Each v In Array("aàáảãạăằắẳẵặâầấẩẫậ", "eèéẻẽẹêềếểễệ", "iìíỉĩị", "oòóỏõọôồốổỗộơờớởỡợ", "uùúủũụưừứửữự", "yỳýỷỹỵ", "dđ")
+        For i = 2 To Len(v)
+            s = Replace(s, Mid(v, i, 1), Left(v, 1))
+            s = Replace(s, UCase(Mid(v, i, 1)), UCase(Left(v, 1)))
+        Next i
+    Next v
+    KhongDau = s
 End Function
 
 ' "C\u00E2u" -> chu tieng Viet

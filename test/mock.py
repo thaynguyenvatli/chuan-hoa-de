@@ -236,6 +236,7 @@ class Collection:
     def Remove(s,i): del s.l[i-1]
     Count=property(lambda s:len(s.l))
     def __call__(s,i): assert i>=1;return s.l[i-1]
+    def Item(s,i): return s(i)
     def __iter__(s): return iter(list(s.l))
 NSM={'w':'http://schemas.openxmlformats.org/wordprocessingml/2006/main','m':'http://schemas.openxmlformats.org/officeDocument/2006/math','pkg':'http://schemas.microsoft.com/office/2006/xmlPackage','xml':'http://www.w3.org/XML/1998/namespace'}
 def qn(t):

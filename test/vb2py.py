@@ -14,10 +14,22 @@ def split_str(l):  # tach chuoi va comment
         elif l[i]=="'": break
         else: cur+=l[i];i+=1
     return out,cur
-def translate(src,skip=('Bao','U','Chay','BatDauUndo','ChuanHoa_LienTuc','ChuanHoa_TheoPhan','ChuanHoaDe','CapNhat_AddIn','HoiCoKhong'),ngoai=(),old=('TimNhan','LaCau')):
+def tien_xu_ly(src,co={'VBA7'}):
+    "Bo cac nhanh #If khong dung"
+    o=[];st=[]
+    for l in src.split('\n'):
+        t=l.strip();m=re.match(r'#(If|ElseIf) (\w+) Then',t)
+        if m and m[1]=='If': a=m[2] in co;st.append([a,a])
+        elif m: a=(not st[-1][1]) and m[2] in co;st[-1]=[a,st[-1][1] or a]
+        elif t=='#Else': st[-1][0]=not st[-1][1]
+        elif t=='#End If': st.pop()
+        elif all(x[0] for x in st): o.append(l)
+    return '\n'.join(o)
+def translate(src,skip=('Bao','U','Chay','BatDauUndo','ChuanHoa_LienTuc','ChuanHoa_TheoPhan','ChuanHoaDe','CapNhat_AddIn','HoiCoKhong','KhongDau'),ngoai=(),old=('TimNhan','LaCau')):
+    src=tien_xu_ly(src)
     procs={m.group(2):m for m in re.finditer(r'(?m)^(?:Private|Public) (Sub|Function) (\w+)\((.*?)\)(?: As \w+)?$',src)}
     glob=set(re.findall(r'(\w+)(?:\(\))? As ',' '.join(re.findall(r'(?m)^Private (?!Sub|Function|Const|Declare)(.*)$',src))))|set(re.findall(r'Const (\w+)',src))
-    known=set('True False Nothing Not And Or Mod Is Chr ChrW AscW Len Mid Left InStr LCase UCase Replace IIf CStr CLng StrPtr vbCr vbCrLf vbLf vbTab Documents ActiveDocument ActiveWindow Application CentimetersToPoints Err MessageBoxW DoEvents S_'.split())|glob|set(procs)|set(ngoai)|set('Collection New Array Split Right Trim UBound InStrRev Rnd Int CreateObject Format Now Randomize Else Document'.split())
+    known=set('True False Nothing Not And Or Mod Is Chr ChrW AscW Len Mid Left InStr LCase UCase Replace IIf CStr CLng StrPtr vbCr vbCrLf vbLf vbTab Documents ActiveDocument ActiveWindow Application CentimetersToPoints Err MessageBoxW DoEvents S_'.split())|glob|set(procs)|set(ngoai)|set('XmlNut Kill Collection New Array Split Right Trim UBound InStrRev Rnd Int CreateObject Format Now Randomize Else Document'.split())
     out=['from mock import *','from mock import _def'];und=[]
     for c in re.findall(r'(?m)^Private Const (\w+) As \w+ = (.*?)(?:\s*\'.*)?$',src): out.append(re.sub(r'&H(\w+?)&$',r'0x\1',f'{c[0]}={c[1]}'))
     for g in sorted(glob): out.append(f'{g}=globals().get("{g}")')
@@ -45,7 +57,7 @@ def translate(src,skip=('Bao','U','Chay','BatDauUndo','ChuanHoa_LienTuc','ChuanH
                 if t not in known and t not in decl and t not in('Then',): und.append((name,t,l))
             if w: s=re.sub(r'(?<![\w)\]])\.(?=[A-Za-z])',w[-1]+'.',s)
             if name in decl: s=re.sub(rf'(?<![\w.]){name}(?!\w|\()','_ret',s)
-            s=re.sub(r'\bNew Collection\b','Collection()',s);s=re.sub(r'&H([0-9A-Fa-f]+)&?',r'0x\1',s)
+            s=re.sub(r'\bNew (\w+)\b',r'\1()',s);s=re.sub(r'&H([0-9A-Fa-f]+)&?',r'0x\1',s)
             for fn,br in BR.items():
                 pos=0
                 while True:

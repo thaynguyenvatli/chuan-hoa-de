@@ -13,6 +13,15 @@ def esc(src):
     return '\n'.join(out)
 mod=lambda n:'Attribute VB_Name = "%s"\n'%n+esc(open(f'{H}/{n}.bas',encoding='utf8').read())
 bas=mod('ChuanHoa'); bas2=mod('TronDe')
+cls='''Attribute VB_Name = "XmlNut"
+Attribute VB_Base = "0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = False
+Attribute VB_Exposed = False
+Attribute VB_TemplateDerived = False
+Attribute VB_Customizable = False
+'''+esc(open(H+'/XmlNut.cls',encoding='utf8').read())
 this='''Attribute VB_Name = "ThisDocument"
 Attribute VB_Base = "0{00020906-0000-0000-C000-000000000046}"
 Attribute VB_GlobalNameSpace = False
@@ -46,7 +55,7 @@ def dotm(path,bas=bas,bas2=bas2,body='<w:p/>',main='application/vnd.ms-word.temp
     z.writestr('word/_rels/document.xml.rels',X+f'<Relationships xmlns="{P}relationships"><Relationship Id="rId1" Type="{R}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/></Relationships>')
     z.writestr('word/_rels/vbaProject.bin.rels',X+f'<Relationships xmlns="{P}relationships"><Relationship Id="rId1" Type="http://schemas.microsoft.com/office/2006/relationships/wordVbaData" Target="vbaData.xml"/></Relationships>')
     z.writestr('word/vbaData.xml',X+'<wne:vbaSuppData xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml"><wne:mcds><wne:mcd wne:macroName="PROJECT.CHUANHOA.CHUANHOADE" wne:name="Project.ChuanHoa.ChuanHoaDe" wne:bEncrypt="00" wne:cmg="56"/></wne:mcds></wne:vbaSuppData>'.replace('PROJECT.','CHUANHOADE.').replace('Project.','ChuanHoaDe.'))
-    z.writestr('word/vbaProject.bin',build([('ThisDocument',this,True),('ChuanHoa',bas,False),('TronDe',bas2,False)]))
+    z.writestr('word/vbaProject.bin',build([('ThisDocument',this,True),('ChuanHoa',bas,False),('TronDe',bas2,False),('XmlNut',cls,'class')]))
     z.close()
 if __name__=='__main__':
     dotm(sys.argv[1] if len(sys.argv)>1 else 'ChuanHoaDe.dotm')
